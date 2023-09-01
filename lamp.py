@@ -108,12 +108,32 @@ def check_message(message, signature, pub_1, pub_2):
     if (success):
         print("Signature checks.")
 
+def get_new_message_to_sign():
+    msg = f"Hi {random.randint(0, 9999999999)}"
+    return hex_string_to_binary(generate_sha256_hash(msg.encode()))
+
+def compute_disclosure_of_a_secret_key(idx, signature, message, hacked):
+    if hacked == "":
+        hacked = hacked.rjust(len(signature), '%')
+
+    main_index = 0
+
+    n = 64
+    sig_chunks = [signature[i : i + n] for i in range(0, len(signature), n)]
+    hacked_chunks = [hacked[i : i + n] for i in range(0, len(hacked), n)]
+
+    print(len(sig_chunks))
+    print(len(hacked_chunks))
+
+    for m in message:
+        if (m == idx):
+            hacked_chunks[main_index] = sig_chunks[main_index]
+        
+        main_index += 1
+
+    return "".join(hacked_chunks)
 
 if __name__ == "__main__":
-    # Setup message to sign
-    msg = "Hi"
-    hash_to_sign = hex_string_to_binary(generate_sha256_hash(msg.encode()))
-
     # Secret key generation
     # Setup first secret key (0)
     secret_key_one = generate_secret_key()
@@ -132,11 +152,26 @@ if __name__ == "__main__":
     public_key_two = generate_public_key(secret_key_two)
     print(f"Length of public key #1: {len(public_key_two)}")
 
-    # Signature flow
-    signature = get_signature(hash_to_sign, secret_key_one, secret_key_two)
-    print(f"Length of signature: {len(signature)}")
+    # Hack signature flow
+    # Setup message to sign
+    hacked_secret_key_one = ""
+    hacked_secret_key_two = ""
+    full_disclosure = False
+    while (full_disclosure == False):
+        hash_to_sign = get_new_message_to_sign()
+        
+        # Setup signature
+        signature = get_signature(hash_to_sign, secret_key_one, secret_key_two)
+        print(f"Length of signature: {len(signature)}")
 
-    check_message(hash_to_sign, signature, public_key_one, public_key_two)
+        check_message(hash_to_sign, signature, public_key_one, public_key_two)
 
-    # Hack signature
+        hacked_secret_key_one = compute_disclosure_of_a_secret_key(0, signature, hash_to_sign, hacked_secret_key_one)
+        hacked_secret_key_two = compute_disclosure_of_a_secret_key(1, signature, hash_to_sign, hacked_secret_key_two)
 
+        #print(hacked_secret_key_one)
+        #print(hacked_secret_key_two)
+
+        if (hacked_secret_key_one == secret_key_one and hacked_secret_key_two == secret_key_two):
+            print("Secret keys disclosured!")
+            full_disclosure = True
