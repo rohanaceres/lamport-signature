@@ -43,54 +43,100 @@ def generate_secret_key():
 
     return key
 
+def generate_public_key(priv):
+    public_key = ""
+    n = 64
+    chunks = [priv[i : i + n] for i in range(0, len(priv), n)]
+    for c in chunks:
+        public_key += generate_sha256_hash(c.encode())
+    
+    return public_key
+
 def get_signature(input, secret_1, secret_2):
-    signature = bytearray()
+    signature = ""
     main_index = 0
+
+    #print(len(input))
+
+    # Split secret key into 256 chunks of 32 bytes each
+    n = 64
+    secret_1_chunks = [secret_1[i : i + n] for i in range(0, len(secret_1), n)]
+    secret_2_chunks = [secret_2[i : i + n] for i in range(0, len(secret_2), n)]
+
+    #print(len(secret_1_chunks))
+    #print(len(secret_2_chunks))
+
+    # Iterate over input to select blocks from private keys depending on the 
+    # input message
     for i in input:
         if (i == 0):
-            signature.append(secret_1[main_index])
+            signature += secret_1_chunks[main_index]
         else:
-            signature.append(secret_2[main_index])
+            signature += secret_2_chunks[main_index]
         main_index += 1
     
+    #print(signature)
     return signature
 
 def check_message(message, signature, pub_1, pub_2):
-    # First lets check if signature is valid
+    # Break signature into chunks to be able to verify each block later
+    n = 64
+    sig_chunks = [signature[i : i + n] for i in range(0, len(signature), n)]
+    pub_1_chunks = [pub_1[i : i + n] for i in range(0, len(pub_1), n)]
+    pub_2_chunks = [pub_2[i : i + n] for i in range(0, len(pub_2), n)]
 
-    
-    discover_secret_1 = bytearray()
-    discover_secret_2 = bytearray()
+    main_index = 0
+    success = True
 
+    for m in message:
+        selected_chunk = ""
 
+        if (m == 0):
+            selected_chunk = pub_1_chunks[main_index]
+        else:
+            selected_chunk = pub_2_chunks[main_index]
+
+        temp = generate_sha256_hash(sig_chunks[main_index].encode())
+
+        if (temp != selected_chunk):
+            print(f"Signature failure. Iteration: {main_index}")
+            success = False
+            break
+
+        main_index += 1
+
+    if (success):
+        print("Signature checks.")
 
 
 if __name__ == "__main__":
     # Setup message to sign
     msg = "Hi"
     hash_to_sign = hex_string_to_binary(generate_sha256_hash(msg.encode()))
-    #print(hash_to_sign)
 
     # Secret key generation
     # Setup first secret key (0)
     secret_key_one = generate_secret_key()
-
-    print(len(hex_string_to_binary(secret_key_one)))
+    print(f"Length of private key #0: {len(secret_key_one)}")
 
     # Setup second secret key (1)
     secret_key_two = generate_secret_key()
-
-    #print(hex_string_to_binary(secret_key_two))
+    print(f"Length of private key #1: {len(secret_key_two)}")
 
     # Public key generation
     # Setup of the first public key, which is the hash(secret_key_one)
-    public_key_one = generate_sha256_hash(secret_key_one.encode())
+    public_key_one = generate_public_key(secret_key_one)
+    print(f"Length of public key #0: {len(public_key_one)}")
 
     # Setup of the second public key, which is the hash(secret_key_two)
-    public_key_two = generate_sha256_hash(secret_key_two.encode())
+    public_key_two = generate_public_key(secret_key_two)
+    print(f"Length of public key #1: {len(public_key_two)}")
 
     # Signature flow
-    signature = get_signature(hash_to_sign, hex_string_to_binary(secret_key_one), hex_string_to_binary(secret_key_two))
-    #print(signature)
+    signature = get_signature(hash_to_sign, secret_key_one, secret_key_two)
+    print(f"Length of signature: {len(signature)}")
 
     check_message(hash_to_sign, signature, public_key_one, public_key_two)
+
+    # Hack signature
+
