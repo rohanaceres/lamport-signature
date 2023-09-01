@@ -4,6 +4,8 @@ import secrets
 import random
 import datetime
 
+key_size = 256
+
 def generate_sha256_hash(data):
     # Create a SHA-256 hash object
     sha256_hash = hashlib.sha256()
@@ -36,7 +38,7 @@ def hex_string_to_binary(hex_string):
 def generate_secret_key():
     key = ""
 
-    for i in range(256):
+    for i in range(key_size):
         key += generate_sha256_hash(str(random.randint(0, 9999999999)).encode())
 
     #print(len(key))
@@ -157,6 +159,7 @@ if __name__ == "__main__":
     hacked_secret_key_one = ""
     hacked_secret_key_two = ""
     full_disclosure = False
+    i = 0
     while (full_disclosure == False):
         hash_to_sign = get_new_message_to_sign()
         
@@ -171,6 +174,9 @@ if __name__ == "__main__":
 
         #print(hacked_secret_key_one)
         #print(hacked_secret_key_two)
+
+        i += 1
+        print(f"Iteration {i}")
 
         if (hacked_secret_key_one == secret_key_one and hacked_secret_key_two == secret_key_two):
             print("Secret keys disclosured!")
