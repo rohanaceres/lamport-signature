@@ -55,9 +55,35 @@ P(forge a random message after *n* signatures) = (1 − 2<sup>−n</sup>)<sup>25
 That gives about 2% after 6 signatures, 13% after 7 and 37% after 8. Over 100 keys, the
 whole key was exposed after a median of 10 signatures (`python3 reuse_demo.py --runs 100`).
 
-And the attacker doesn't need a *random* message to be forgeable. With the freedom to tweak
-the message (a space, a date, an invoice number), they can try thousands of variants until
-one hashes onto values they already hold. At 2% per try, that takes about 50 attempts.
+### Grinding: forging a message the attacker chose
+
+The attacker doesn't need a *random* message to be forgeable. With the freedom to tweak the
+wording (a space, a date, an invoice number), they can try variants until one hashes onto
+values they already hold:
+
+```bash
+python3 reuse_demo.py --grind 6
+```
+
+```text
+The key signed 6 messages; 504 of 512 secret values are public.
+Each of the 8 hidden values rules out half of all wordings: about 1 in 256 works.
+Forged after 145 attempts: 'Transfer everything to the attacker (ref 144)'
+lamport.verify() accepts it with the victim's public key.
+```
+
+What counts is the number of secret values still hidden, *k*: a wording works only if its
+hash avoids every one of them, a 1 in 2<sup>*k*</sup> chance. Each extra signature roughly
+halves *k*. Measured over 200 keys per row:
+
+| Signatures | Hidden values (typical) | Attempts to forge (median) | Worst case seen |
+|---:|---:|---:|---:|
+| 5 | 16 | about 12,000 (72% within 200,000) | — |
+| 6 | 8 | 179 | 108,953 |
+| 7 | 4 | 9 | 849 |
+| 8 | 2 | 3 | 67 |
+
+Each attempt is one SHA-256, so even the five-signature case takes seconds on a laptop.
 
 **One signature is safe; after two, 378 of the 512 secret values are already public.**
 That is why the practical hash-based schemes either track every key they have used (XMSS,
@@ -67,6 +93,7 @@ LMS) or build a huge tree of one-time keys and pick one per message (SLH-DSA).
 
 ```bash
 python3 reuse_demo.py --runs 100       # Python 3.9+, no dependencies
+python3 reuse_demo.py --grind 6        # forge a chosen message after 6 signatures
 python3 -m unittest discover -s tests
 ```
 

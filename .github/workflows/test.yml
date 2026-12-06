@@ -24,3 +24,5 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Demo runs
         run: python reuse_demo.py --runs 20
+      - name: Grinding demo
+        run: python reuse_demo.py --grind 8

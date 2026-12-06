@@ -69,6 +69,21 @@ class Reuse(unittest.TestCase):
         forged = attacker.forge(b"anything at all")
         self.assertTrue(lamport.verify(b"anything at all", forged, pk))
 
+    def test_grinding_finds_a_forgeable_wording(self):
+        sk, pk = lamport.keygen()
+        attacker = reuse_demo.Attacker()
+        for n in range(8):                                     # about 37% of wordings work
+            attacker.observe(b"honest %d" % n, lamport.sign(b"honest %d" % n, sk))
+        attempts, message, signature = reuse_demo.grind(attacker, limit=10000)
+        self.assertTrue(message.startswith(reuse_demo.TARGET))
+        self.assertTrue(lamport.verify(message, signature, pk))
+
+    def test_grinding_gives_up_after_its_limit(self):
+        sk, _ = lamport.keygen()
+        attacker = reuse_demo.Attacker()
+        attacker.observe(b"only one", lamport.sign(b"only one", sk))
+        self.assertIsNone(reuse_demo.grind(attacker, limit=50))
+
 
 if __name__ == "__main__":
     unittest.main()

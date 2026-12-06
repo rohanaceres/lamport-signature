@@ -8,11 +8,14 @@ the forged message's hash is covered.
 
     python3 reuse_demo.py              # one key, signatures until it is fully exposed
     python3 reuse_demo.py --runs 200   # averages over many keys
+    python3 reuse_demo.py --grind 6    # 6 signatures, then forge a message the attacker chose
 """
 import argparse
 import secrets
 
 import lamport
+
+TARGET = b"Transfer everything to the attacker"
 
 
 class Attacker:
@@ -59,17 +62,65 @@ def expose(seed_messages=None, verbose=True):
         if verbose:
             print("%3d signature%s  %3d of 512 secret values known  forges %5.1f%% of new messages"
                   % (count, " " if count == 1 else "s", attacker.revealed(), 100 * forge_rate(attacker)))
-    forged = attacker.forge(b"Transfer everything to the attacker")
-    assert forged is not None and lamport.verify(b"Transfer everything to the attacker", forged, pk)
+    forged = attacker.forge(TARGET)
+    assert forged is not None and lamport.verify(TARGET, forged, pk)
     if verbose:
         print("Key fully exposed after %d signatures: any message can now be signed." % count)
     return count
 
 
+def variants(base):
+    """The same request, worded slightly differently each time: things a reader would not
+    notice, but that change the hash completely."""
+    n = 0
+    while True:
+        yield b"%s (ref %d)" % (base, n)
+        n += 1
+
+
+def grind(attacker, base=TARGET, limit=1000000):
+    """Try variants of `base` until one is forgeable with what the attacker holds.
+    Returns (attempts, message, signature), or None after `limit` attempts."""
+    for attempts, message in enumerate(variants(base), 1):
+        signature = attacker.forge(message)
+        if signature is not None:
+            return attempts, message, signature
+        if attempts >= limit:
+            return None
+
+
+def grind_demo(signatures, limit=1000000):
+    """Sign `signatures` honest messages with one key, then grind a forgery."""
+    sk, pk = lamport.keygen()
+    attacker = Attacker()
+    for _ in range(signatures):
+        message = b"message %d" % secrets.randbits(64)
+        attacker.observe(message, lamport.sign(message, sk))
+    hidden = 2 * lamport.BITS - attacker.revealed()
+    print("The key signed %d messages; %d of 512 secret values are public."
+          % (signatures, attacker.revealed()))
+    print("Each of the %d hidden values rules out half of all wordings: about 1 in %d works."
+          % (hidden, 2 ** hidden))
+    found = grind(attacker, limit=limit)
+    if found is None:
+        print("No forgeable variant in %d attempts. Too few signatures for this attack." % limit)
+        return None
+    attempts, message, signature = found
+    assert lamport.verify(message, signature, pk)
+    print("Forged after %d attempt%s: %r" % (attempts, "" if attempts == 1 else "s", message.decode()))
+    print("lamport.verify() accepts it with the victim's public key.")
+    return attempts
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--runs", type=int, default=1, help="average over this many keys")
+    p.add_argument("--grind", type=int, metavar="N",
+                   help="sign N messages, then search for a forgeable wording of a chosen message")
     args = p.parse_args()
+    if args.grind is not None:
+        grind_demo(args.grind)
+        return
     if args.runs == 1:
         expose()
         return
